@@ -65,6 +65,7 @@ class SmartCamera(private val app: Context, val settings: Settings) {
     var progress by mutableFloatStateOf(0f)
     var recSeconds by mutableIntStateOf(0)
     var cameraLabel by mutableStateOf("")
+    var rotOffset by mutableIntStateOf(0)
 
     private val ids: List<String> = try {
         mgr.cameraIdList.filter { id ->
@@ -87,6 +88,7 @@ class SmartCamera(private val app: Context, val settings: Settings) {
     private var nightChan: Channel<Image>? = null
     private var isFront = false
     private var sensorOri = 90
+    private var sensorRaw = 90
     private var analysisOn = false
 
     private var surfaceReady = false; private var resumed = false; private var hasPerm = false
@@ -111,6 +113,11 @@ class SmartCamera(private val app: Context, val settings: Settings) {
     fun setMode(m: Mode) { if (busy || recording) return; settings.mode = m; scope.launch { open() } }
     fun setAspect(a: Aspect) { if (busy || recording) return; settings.aspect = a; scope.launch { open() } }
     fun switchCamera() { if (busy || ids.size < 2) return; idx = (idx + 1) % ids.size; scope.launch { open() } }
+    fun setRotOffset(v: Int) {
+        if (busy || recording || ids.isEmpty()) return
+        app.getSharedPreferences("cal", Context.MODE_PRIVATE).edit().putInt("rot_${ids[idx]}", v).apply()
+        scope.launch { open() }
+    }
     fun cancelNightCapture() { cancelNight = true }
 
     suspend fun open() = mutex.withLock { openLocked() }
@@ -126,7 +133,9 @@ class SmartCamera(private val app: Context, val settings: Settings) {
             delay(60)
             val c = mgr.getCameraCharacteristics(id); chars = c
             val map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
-            sensorOri = c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            sensorRaw = c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            rotOffset = app.getSharedPreferences("cal", Context.MODE_PRIVATE).getInt("rot_$id", 0)
+            sensorOri = (sensorRaw + rotOffset) % 360
             isFront = c.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             val mode = settings.mode; val aspect = settings.aspect
             val cam: Size; val out: Size
@@ -179,7 +188,9 @@ class SmartCamera(private val app: Context, val settings: Settings) {
             }
             startPreview()
             gl.endSwitch()
-            cameraLabel = (if (isFront) "Trước" else "Sau") + " #" + id + " · " + cam.width + "x" + cam.height
+            val base = (if (isFront) "Trước" else "Sau") + " #" + id + " · " + cam.width + "x" + cam.height + " · sensor " + sensorRaw + "°"
+            cameraLabel = base
+            scope.launch { delay(900); if (cameraLabel == base) cameraLabel = base + " · " + gl.stmInfo }
             if (mode == Mode.VIDEO) status = "HEVC ${out.width}x${out.height} @30" else if (status.startsWith("Lỗi")) status = ""
         } catch (e: Throwable) {
             status = "Lỗi mở camera: ${e.message}"

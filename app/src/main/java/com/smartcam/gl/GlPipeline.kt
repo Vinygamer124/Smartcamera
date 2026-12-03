@@ -75,6 +75,7 @@ class GlPipeline(
     private var rawW = 4000; private var rawH = 3000; private var sensor = 90; private var front = false
     private var ow = 3f; private var oh = 4f
 
+    @Volatile var stmInfo = ""; private var stmLogged = false
     private var hasFrame = false; private var holding = false; private var awaiting = false
     private var fadeStart = 0L
     private var smoothRoll = 0f; private var kSmooth = 0f
@@ -203,7 +204,7 @@ class GlPipeline(
         ow = aspect.w.toFloat(); oh = aspect.h.toFloat()
         cur(pbuf)
         ensureTargets(outWidth, outHeight)
-        kSmooth = 0f
+        kSmooth = 0f; stmLogged = false; stmInfo = ""
         st?.release(); camSurface?.release()
         val t = SurfaceTexture(camTex)
         t.setDefaultBufferSize(camW, camH)
@@ -252,6 +253,7 @@ class GlPipeline(
         cur(pbuf)
         try { t.updateTexImage() } catch (e: Exception) { return }
         t.getTransformMatrix(stm); lastTs = t.timestamp
+        if (!stmLogged) { stmLogged = true; stmInfo = String.format("stm %.2f %.2f %.2f %.2f", stm[0], stm[1], stm[4], stm[5]) }
         if (awaiting) { awaiting = false; holding = false; fadeStart = SystemClock.uptimeMillis() }
         if (holding || outW == 0) return
         sceneParams()

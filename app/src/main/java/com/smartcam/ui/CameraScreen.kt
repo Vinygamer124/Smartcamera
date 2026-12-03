@@ -76,6 +76,7 @@ private fun SettingsPanel(cam: SmartCamera) {
     val s = cam.settings
     Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).background(Color(0xCC000000)).verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Chips("Hướng hình", listOf(0, 90, 180, 270), cam.rotOffset, { "$it°" }) { cam.setRotOffset(it) }
         Chips("Tỉ lệ", Aspect.values().toList(), s.aspect, { it.label }) { cam.setAspect(it) }
         if (s.mode != Mode.PHOTO) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Chống rung", color = Color.White, modifier = Modifier.width(92.dp), style = MaterialTheme.typography.labelMedium)
