@@ -113,7 +113,7 @@ class SmartCamera(private val app: Context, val settings: Settings) {
     fun setMode(m: Mode) { if (busy || recording) return; settings.mode = m; scope.launch { open() } }
     fun setAspect(a: Aspect) { if (busy || recording) return; settings.aspect = a; scope.launch { open() } }
     fun switchCamera() { if (busy || ids.size < 2) return; idx = (idx + 1) % ids.size; scope.launch { open() } }
-    fun setRotOffset(v: Int) {
+    fun applyRotOffset(v: Int) {
         if (busy || recording || ids.isEmpty()) return
         app.getSharedPreferences("cal", Context.MODE_PRIVATE).edit().putInt("rot_${ids[idx]}", v).apply()
         scope.launch { open() }
